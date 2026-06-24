@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#052e16">
+    <title>5.0초를 잡아라!</title>
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #facc15;
+            --gold-dark: #a16207;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { margin: 0; padding: 0; height: 100%; }
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(to bottom, #14532d, #166534 45%, #052e16);
+            color: #fff;
+            overflow: hidden;
+            touch-action: manipulation;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 폭죽 캔버스 */
+        #confetti {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 전체 무대: 화면 높이에 꽉 차게, 세로로 균등 분배 */
+        .stage {
+            position: relative;
+            z-index: 20;
+            height: 100vh;
+            height: 100dvh;
+            width: 100%;
+            max-width: 640px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            text-align: center;
+            gap: clamp(0.5rem, 2vh, 1.5rem);
+            padding:
+                max(env(safe-area-inset-top), 1.25rem)
+                clamp(1rem, 5vw, 2rem)
+                max(env(safe-area-inset-bottom), 1.25rem);
+        }
+
+        /* 상단 타이틀 */
+        .head {
+            flex-shrink: 0;
+            padding-top: clamp(0.5rem, 3vh, 2rem);
+        }
+        .head h2 {
+            color: var(--gold);
+            font-size: clamp(1rem, 4.5vw, 2.25rem);
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            margin: 0 0 clamp(0.4rem, 1.5vh, 1rem);
+        }
+        .head h1 {
+            font-size: clamp(2rem, 9vw, 4.5rem);
+            font-weight: 800;
+            margin: 0;
+            white-space: nowrap;
+            text-shadow: 0 0 20px rgba(250, 204, 21, 0.6);
+        }
+
+        /* 가운데 영역(타이머 + 메시지): 남는 공간을 모두 차지하며 중앙 정렬 */
+        .center {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(0.75rem, 3vh, 2rem);
+        }
+
+        .timer-card {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 4px solid rgba(234, 179, 8, 0.5);
+            border-radius: clamp(1.5rem, 5vw, 3rem);
+            padding: clamp(1.5rem, 5vh, 4rem) clamp(1rem, 4vw, 2rem);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #timer {
+            font-size: clamp(3.5rem, 20vw, 10rem);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.05em;
+            line-height: 1;
+            color: #fff;
+            text-shadow: 0 0 30px rgba(255, 255, 255, 0.4);
+            transition: transform 0.3s, color 0.3s, text-shadow 0.3s;
+        }
+        #timer.is-gold {
+            color: var(--gold);
+            transform: scale(1.1);
+            text-shadow: 0 0 25px rgba(250, 204, 21, 0.7);
+        }
+        #timer.is-fail {
+            color: #f87171;
+            text-shadow: 0 0 25px rgba(248, 113, 113, 0.4);
+        }
+
+        /* 결과 메시지 */
+        #message-box {
+            width: 100%;
+            min-height: clamp(2rem, 8vh, 5rem);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+        #message-box.show { opacity: 1; }
+        #result-text {
+            font-weight: 700;
+            line-height: 1.4;
+            font-size: clamp(1.25rem, 5vw, 2.25rem);
+        }
+        #result-text.win {
+            color: var(--gold);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+        #result-text.lose { color: #e5e7eb; }
+        .prize {
+            display: inline-block;
+            margin-top: clamp(0.5rem, 2vh, 1rem);
+            font-size: clamp(0.95rem, 3.2vw, 1.4rem);
+            font-weight: 700;
+            padding: clamp(0.5rem, 1.5vh, 0.75rem) clamp(1rem, 4vw, 1.5rem);
+            border-radius: 999px;
+        }
+        .prize.win {
+            background: #166534;
+            border: 2px solid var(--gold);
+            box-shadow: 0 0 15px rgba(250, 204, 21, 0.5);
+            color: #fff;
+        }
+        .prize.lose {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fef9c3;
+        }
+
+        /* 하단 버튼 */
+        .controls {
+            flex-shrink: 0;
+            width: 100%;
+            padding-bottom: clamp(0.5rem, 3vh, 2rem);
+        }
+        .game-btn {
+            display: block;
+            width: 100%;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 800;
+            font-size: clamp(1.6rem, 6.5vw, 3rem);
+            padding: clamp(1.1rem, 3.5vh, 2.5rem);
+            border-radius: clamp(1rem, 4vw, 1.5rem);
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+        #btn-main {
+            background: linear-gradient(to bottom, #fde047, #eab308);
+            color: #052e16;
+            box-shadow: 0 10px 0 var(--gold-dark);
+        }
+        #btn-main:active { box-shadow: none; transform: translateY(10px); }
+        #btn-main.is-stop {
+            background: linear-gradient(to bottom, #ef4444, #b91c1c);
+            color: #fff;
+            box-shadow: 0 10px 0 #7f1d1d;
+        }
+        #btn-reset {
+            background: #e5e7eb;
+            color: #1f2937;
+            box-shadow: 0 8px 0 #9ca3af;
+            margin-top: clamp(0.6rem, 2vh, 1rem);
+            font-size: clamp(1.4rem, 5.5vw, 2.5rem);
+            padding: clamp(0.9rem, 3vh, 2rem);
+        }
+        #btn-reset:active { box-shadow: none; transform: translateY(8px); }
+
+        [hidden] { display: none !important; }
+
+        /* 가로 모드 / 높이가 낮은 화면: 요소를 압축해 한 화면에 모두 들어오게 */
+        @media (max-height: 540px) {
+            .head { padding-top: 0.25rem; }
+            .head h2 { font-size: clamp(0.85rem, 3vw, 1.25rem); margin-bottom: 0.25rem; }
+            .head h1 { font-size: clamp(1.5rem, 7vw, 2.5rem); }
+            .timer-card { padding: clamp(0.75rem, 3vh, 1.5rem); border-width: 3px; }
+            #timer { font-size: clamp(2.5rem, 16vh, 5.5rem); }
+            .game-btn { padding: clamp(0.8rem, 3.5vh, 1.25rem); font-size: clamp(1.3rem, 4.5vh, 2rem); }
+            #btn-reset { font-size: clamp(1.1rem, 4vh, 1.75rem); }
+            .controls { padding-bottom: 0.25rem; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="confetti"></canvas>
+
+    <main class="stage">
+        <header class="head">
+            <h2>제주시농협 창립 50주년</h2>
+            <h1>5.0초를 잡아라!</h1>
+        </header>
+
+        <section class="center">
+            <div class="timer-card">
+                <div id="timer">0.00</div>
+            </div>
+            <div id="message-box">
+                <div id="result-text"></div>
+            </div>
+        </section>
+
+        <footer class="controls">
+            <button id="btn-main" class="game-btn">도전 시작!</button>
+            <button id="btn-reset" class="game-btn" hidden>다시 하기 (초기화)</button>
+        </footer>
+    </main>
+
+    <script>
+        let state = 'idle';
+        let startTime = 0;
+        let timerRef = null;
+
+        const timerEl = document.getElementById('timer');
+        const btnMain = document.getElementById('btn-main');
+        const btnReset = document.getElementById('btn-reset');
+        const messageBox = document.getElementById('message-box');
+        const resultText = document.getElementById('result-text');
+
+        const formatTime = (ms) => (ms / 1000).toFixed(2);
+        const updateDisplay = (ms) => { timerEl.textContent = formatTime(ms); };
+
+        function loop() {
+            if (state !== 'running') return;
+            updateDisplay(Date.now() - startTime);
+            timerRef = requestAnimationFrame(loop);
+        }
+
+        function startGame() {
+            state = 'running';
+            startTime = Date.now();
+            btnMain.textContent = '스톱 !!!';
+            btnMain.classList.add('is-stop');
+            messageBox.classList.remove('show');
+            timerEl.classList.remove('is-gold', 'is-fail');
+            stopConfetti();
+            loop();
+        }
+
+        function stopGame() {
+            state = 'stopped';
+            cancelAnimationFrame(timerRef);
+            const finalTimeStr = formatTime(Date.now() - startTime);
+            timerEl.textContent = finalTimeStr;
+            btnMain.hidden = true;
+            btnReset.hidden = false;
+            checkResult(finalTimeStr);
+        }
+
+        function resetGame() {
+            state = 'idle';
+            updateDisplay(0);
+            btnReset.hidden = true;
+            btnMain.hidden = false;
+            btnMain.textContent = '도전 시작!';
+            btnMain.classList.remove('is-stop');
+            messageBox.classList.remove('show');
+            resultText.className = '';
+            timerEl.classList.remove('is-gold', 'is-fail');
+            stopConfetti();
+        }
+
+        function checkResult(timeStr) {
+            messageBox.classList.add('show');
+            if (timeStr === '5.00') {
+                resultText.innerHTML = '🎉 성공! 정확히 5.00초! 🎉<br><span class="prize win">🎁 상품: 제주시농협 키위양갱 🎁</span>';
+                resultText.className = 'win';
+                timerEl.classList.add('is-gold');
+                startConfetti();
+            } else {
+                resultText.innerHTML = '아쉽습니다! 실패 😭<br><span class="prize lose">🍬 참가상 (간식) 당첨! 🍬</span>';
+                resultText.className = 'lose';
+                timerEl.classList.add('is-fail');
+            }
+        }
+
+        function handleMain() {
+            if (state === 'idle') startGame();
+            else if (state === 'running') stopGame();
+        }
+
+        // 입력 처리 (터치 / 마우스)
+        const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+        const triggerEvent = isTouch ? 'touchstart' : 'mousedown';
+        btnMain.addEventListener(triggerEvent, (e) => { e.preventDefault(); handleMain(); });
+        btnReset.addEventListener(triggerEvent, (e) => { e.preventDefault(); resetGame(); });
+
+        // PC 편의: 스페이스바 / 엔터로도 조작 가능
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+                e.preventDefault();
+                if (!btnReset.hidden) resetGame();
+                else handleMain();
+            }
+        });
+
+        // ===== 폭죽 효과 =====
+        const canvas = document.getElementById('confetti');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let animationId = null;
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        const colors = ['#fce7f3', '#fef08a', '#bbf7d0', '#bfdbfe', '#e9d5ff', '#fbbf24', '#f87171'];
+        function createParticles() {
+            particles = [];
+            for (let i = 0; i < 150; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width, y: Math.random() * canvas.height - canvas.height,
+                    size: Math.random() * 10 + 5, color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: Math.random() * 3 + 2, speedX: Math.random() * 2 - 1,
+                    rotation: Math.random() * 360, rotationSpeed: Math.random() * 10 - 5
+                });
+            }
+        }
+        function drawConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rotation * Math.PI / 180);
+                ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size); ctx.restore();
+                p.y += p.speedY; p.x += p.speedX; p.rotation += p.rotationSpeed;
+                if (p.y > canvas.height) { p.y = -p.size; p.x = Math.random() * canvas.width; }
+            });
+            animationId = requestAnimationFrame(drawConfetti);
+        }
+        function startConfetti() { createParticles(); if (!animationId) drawConfetti(); }
+        function stopConfetti() { if (animationId) { cancelAnimationFrame(animationId); animationId = null; ctx.clearRect(0, 0, canvas.width, canvas.height); } }
+    </script>
+</body>
+</html>
